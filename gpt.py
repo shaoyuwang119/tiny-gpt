@@ -96,7 +96,7 @@ class GPT(nn.Module):
         self.itos = {i: ch for i, ch in enumerate(self.chars)}
         vocab_size = len(self.chars)
 
-        self.last_loss = {'train': None, 'val': None}
+        self.loss = {'train': None, 'val': None}
 
         # settings for save()
         self.block_size = block_size
@@ -127,7 +127,7 @@ class GPT(nn.Module):
             'model': self.state_dict(),
             'chars': self.chars,
             'config': self.config,
-            'last_loss' : self.last_loss,
+            'loss' : self.loss,
             }, path)
 
     @classmethod
@@ -136,7 +136,7 @@ class GPT(nn.Module):
         device = device or default_device()
         ckpt = torch.load(path, map_location=device)
         model = cls(ckpt['chars'], **ckpt['config']).to(device)
-        model.last_loss = ckpt['last_loss']
+        model.loss = ckpt.get('loss', {'train': None, 'val': None})
         model.load_state_dict(ckpt['model'])
         model.eval()
         return model
@@ -267,7 +267,7 @@ class GPT(nn.Module):
                       f"        avg period {(cur_ts-prev_ts)/eval_interval:.3f} s,", 
                       f"since start {(time.time() - start_ts):.1f} s",
                       flush=True)
-                self.last_loss = losses
+                self.loss = losses
                 prev_ts = time.time()
             if step == max_iters:
                 break
