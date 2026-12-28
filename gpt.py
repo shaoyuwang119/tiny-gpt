@@ -201,8 +201,8 @@ class GPT(nn.Module):
         self.train()
         return out
 
-    def fit(self, path, max_iters=5000, batch_size=64, max_lr=3e-4,
-            eval_interval=500, eval_iters=20, warmup=400):
+    def fit(self, path, max_iters=5000, batch_size=64, max_lr=1e-3,
+            min_lr=1e-4, eval_interval=500, eval_iters=20, warmup=400):
         
         start_ts = time.time()
         # last 10% of data held as validation tests
@@ -223,29 +223,32 @@ class GPT(nn.Module):
         print("HYPERPARAMS:")
         print(self.config)
         print(f"TRAINING PARAMS:")
-        print(f"max_iters: {max_iters}, batch_size: {batch_size}, max_lr: {max_lr},",
+        print(f"max_iters: {max_iters}, batch_size: {batch_size}, max_lr: {max_lr}, min_lr: {min_lr}\n",
               f"eval_iters: {eval_iters}, warmup: {warmup}\n")
 
         self.train()
         for step in range(max_iters + 1):
+            # update lr
+            lr = self.get_lr(step, max_iters, max_lr=max_lr, min_lr=min_lr, warmup=warmup)
+            for group in optimizer.param_groups:
+                group['lr'] = lr
+
+            # check eval interval
             if step % eval_interval == 0 or step == max_iters:
                 cur_ts = time.time()
                 losses = self._estimate_loss(splits, batch_size, eval_iters)
                 print(f"step {step}: train loss {losses['train']:.4f}, "
                       f"val loss {losses['val']:.4f},", 
-                      f"avg period {(cur_ts-prev_ts)/eval_interval:.3f} s,", 
+                      f"lr = {lr}\n",
+                      f"        avg period {(cur_ts-prev_ts)/eval_interval:.3f} s,", 
                       f"since start {(time.time() - start_ts):.1f} s",
                       flush=True)
                 prev_ts = time.time()
             if step == max_iters:
                 break
 
-            xb, yb = self._get_batch(splits['train'], batch_size)
 
-            # update lr
-            lr = self.get_lr(step, max_iters, max_lr=max_lr, warmup=warmup)
-            for group in optimizer.param_groups:
-                group['lr'] = lr
+            xb, yb = self._get_batch(splits['train'], batch_size)
 
             with torch.autocast(self.device.type, dtype=torch.float16):
                 _, loss = self(xb, yb) 
