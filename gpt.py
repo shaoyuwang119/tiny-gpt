@@ -23,6 +23,7 @@ class Head(nn.Module):
         q = self.query(x)
         v = self.value(x)
 
+        # i genuienly have 0 clue how this works
         out = F.scaled_dot_product_attention(
             q, k, v, is_causal=True,
             dropout_p=self.dropout.p if self.training else 0.0)
@@ -95,7 +96,7 @@ class GPT(nn.Module):
         self.itos = {i: ch for i, ch in enumerate(self.chars)}
         vocab_size = len(self.chars)
 
-        # settings, kept so save() can store them
+        # settings for save()
         self.block_size = block_size
         self.config = {'n_embd': n_embd, 'n_head': n_head, 'n_layer': n_layer,
                        'block_size': block_size, 'dropout': dropout}
@@ -166,6 +167,9 @@ class GPT(nn.Module):
             logits = logits.view(B*T, C)
             targets = targets.view(B*T)
             loss = F.cross_entropy(logits, targets)
+            # for each t of B*T, cross_entropy() calculates:
+            # Loss_t = -ln(e^z_tgt / sum e^z_j for every token j in C)
+            # takes the average of all Loss_t
 
         return logits, loss
 
@@ -244,11 +248,14 @@ class GPT(nn.Module):
                 group['lr'] = lr
 
             with torch.autocast(self.device.type, dtype=torch.float16):
-                _, loss = self(xb, yb)
+                _, loss = self(xb, yb) 
+            # loss is stored as f32 but matrix operations are done in f16
+            # f16 matmul steps are saved so the backward() run will also perform matmul in f16
 
-            optimizer.zero_grad(set_to_none=True)
-            scaler.scale(loss).backward()
-            scaler.unscale_(optimizer)
+            optimizer.zero_grad(set_to_none=True) # sets gradients to 0
+            scaler.scale(loss).backward() # scales up loss and then calculates gradients
+            # scaling gradients is necessary to prevent it from rounding to 0
+            scaler.unscale_(optimizer) # unscales gradients back to normal
             nn.utils.clip_grad_norm_(self.parameters(), 1.0) # prevent exploding gradients
             scaler.step(optimizer)
             scaler.update()
