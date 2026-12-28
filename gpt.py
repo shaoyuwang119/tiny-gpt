@@ -175,6 +175,20 @@ class GPT(nn.Module):
 
     # ---------- training ----------
 
+    def print_details(self, batch_size, max_iters, text_size):
+        n_params = sum(p.numel() for p in self.parameters())
+        train_tokens = text_size
+        tokens_per_step = batch_size * self.block_size
+        total_tokens = tokens_per_step * max_iters
+
+        print(f"parameters:      {n_params:,}")
+        print(f"training tokens: {train_tokens:,}")
+        print(f"tokens per step: {tokens_per_step:,}")
+        print(f"tokens in run:   {total_tokens:,}")
+        print(f"epochs:          {total_tokens / train_tokens:.1f}")
+        print(f"compute:         {6 * n_params * total_tokens:.2e} operations")
+        print()
+
     def get_lr(self, step, max_iters, max_lr=1e-3, min_lr=1e-4, warmup=400):
         if step < warmup:
             return max_lr * (step + 1) / warmup
@@ -223,8 +237,10 @@ class GPT(nn.Module):
         print("HYPERPARAMS:")
         print(self.config)
         print(f"TRAINING PARAMS:")
-        print(f"max_iters: {max_iters}, batch_size: {batch_size}, max_lr: {max_lr}, min_lr: {min_lr}\n",
-              f"eval_iters: {eval_iters}, warmup: {warmup}\n")
+        print(f"max_iters: {max_iters}, batch_size: {batch_size}, max_lr: {max_lr}, min_lr: {min_lr}",
+              f"\neval_iters: {eval_iters}, warmup: {warmup}\n")
+
+        self.print_details(batch_size, max_iters, n)
 
         self.train()
         for step in range(max_iters + 1):
@@ -239,7 +255,7 @@ class GPT(nn.Module):
                 losses = self._estimate_loss(splits, batch_size, eval_iters)
                 print(f"step {step}: train loss {losses['train']:.4f}, "
                       f"val loss {losses['val']:.4f},", 
-                      f"lr = {lr}\n",
+                      f"lr = {lr:.{3}g}\n",
                       f"        avg period {(cur_ts-prev_ts)/eval_interval:.3f} s,", 
                       f"since start {(time.time() - start_ts):.1f} s",
                       flush=True)
