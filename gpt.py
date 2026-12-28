@@ -183,18 +183,20 @@ class GPT(nn.Module):
 
     # ---------- training ----------
 
-    def print_details(self, batch_size, max_iters, text_size):
+    def print_details(self, pretrain=False, batch_size=0, max_iters=0, text_size=0):
         n_params = sum(p.numel() for p in self.parameters())
         train_tokens = text_size
         tokens_per_step = batch_size * self.block_size
         total_tokens = tokens_per_step * max_iters
 
         print(f"parameters:      {n_params:,}")
-        print(f"training tokens: {train_tokens:,}")
-        print(f"tokens per step: {tokens_per_step:,}")
-        print(f"tokens in run:   {total_tokens:,}")
-        print(f"epochs:          {total_tokens / train_tokens:.1f}")
-        print(f"compute:         {6 * n_params * total_tokens:.2e} operations")
+        print(f"loss:            {self.loss}")
+        if pretrain:
+            print(f"training tokens: {train_tokens:,}")
+            print(f"tokens per step: {tokens_per_step:,}")
+            print(f"tokens in run:   {total_tokens:,}")
+            print(f"epochs:          {total_tokens / train_tokens:.1f}")
+            print(f"compute:         {6 * n_params * total_tokens:.2e} operations")
         print()
 
     def get_lr(self, step, max_iters, max_lr=1e-3, min_lr=1e-4, warmup=400):
@@ -244,11 +246,10 @@ class GPT(nn.Module):
 
         print("HYPERPARAMS:")
         print(self.config)
-        print(f"TRAINING PARAMS:")
         print(f"max_iters: {max_iters}, batch_size: {batch_size}, max_lr: {max_lr}, min_lr: {min_lr}",
               f"\neval_iters: {eval_iters}, warmup: {warmup}\n")
 
-        self.print_details(batch_size, max_iters, n)
+        self.print_details(True, batch_size, max_iters, n)
 
         self.train()
         for step in range(max_iters + 1):
