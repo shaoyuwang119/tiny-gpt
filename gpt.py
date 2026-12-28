@@ -248,6 +248,7 @@ class GPT(nn.Module):
 
             optimizer.zero_grad(set_to_none=True)
             scaler.scale(loss).backward()
+            scaler.unscale_(optimizer)
             nn.utils.clip_grad_norm_(self.parameters(), 1.0) # prevent exploding gradients
             scaler.step(optimizer)
             scaler.update()
