@@ -33,8 +33,9 @@ Loss is calculated by taking the average cross-entropy loss of each token, calcu
 ## Datasets used
 
 - TinyShakespeare (1.1 MB)
-- Entire Harry Potter Series (5.4 MB)
+- Complete Harry Potter Series (5.4 MB)
 - KJV Bible (4.1 MB)
+- Complete Works of Shakespeare (5.4 MB)
 
 ## Journal
 
@@ -42,25 +43,32 @@ Loss is calculated by taking the average cross-entropy loss of each token, calcu
 
 Operates on character-level tokenization along with AdamW optimizer. Has around 10.8 million parameters.
 
-**1.3: Further optimizations.** (WIP) Simultaneous attention head passes and RoPE.
+**1.4: Diagnosing issues from the previous version.** Used a fix validation set throughout the training run to reduce noise in val loss. Then, I had the model save checkpoints every time its val loss improved.
 
-**1.2: Various optimizations.** Added various optimization techniques to help speed up the training process. Hyperparameters were not changed.
+**1.3: Further optimizations.** Simultaneous attention head passes and RoPE. I had originally planned to address the issues in 1.2, but I'm pushing it back because optimizations take higher priority, as they'll help tests run faster.
+
+**1.2: Various optimizations.** Added various optimization techniques to help speed up the training process. Hyperparameters were not changed. Each training iteration now takes about 0.27 secs (almost 2x faster than previous).
 
 - Swapped out my manual implementation of dot product attention with PyTorch's built-in optimized version
 - Made the model perform matrix math (specifically forward passes and gradient calculation) with `float16` data types, instead of `float32`.
     - These operations were very compute-heavy, so halving the data size allowed the GPU to have significant performance boosts.
-- Replaced my constant learning rate with a lr scheduler to help smooth out learning
-    - Specifically, I used linear warmup cosine decay
+- Replaced my constant learning rate with a lr scheduler to help smooth out learning. Uses the linear warmup & cosine decay function.
 - I also implemented top-k sampling for generation to prevent the model from being extra adventurous.
 
 <br>
 
-- Learning rate range: 1e-4 to 1e-3
-- TinyShakespeare: 10,000 iterations
+- Learning rate: 1e-4 to 1e-3. Split: 90% train, 10% val.
+- TinyShakespeare: 10,000 iterations in 50 mins on T4 GPU.
+    - Train loss `0.42`, val loss `1.96`. Lowest val loss `1.49`.
+    - Severe overfitting; likely due to small data size. I decided to train it on the complete works of Shakespeare instead.
 - Harry Potter: 10,000 iterations in 53 mins on T4 GPU.
     - Train loss `0.87`, val loss `1.05`.
     - No apparent difference in generation from v1.1, aside from training speed.
-- Bible: 10,000 iterations
+- Bible: 10,000 iterations in 51 mins on T4 GPU.
+    - Train loss `0.67`, val loss `1.22`. Lowest val loss `1.20`.
+    - Mild overfitting. Likely due to the style difference between the Old and New Testaments.
+
+Unfortunately, there was a bug that prevented the models from saving so all work was lost, so I can't provide any sample outputs here. T_T
 
 <details>
 <summary> <b> Sample Output - Shakespeare</b> </summary>
@@ -73,7 +81,7 @@ Operates on character-level tokenization along with AdamW optimizer. Has around 
 
 <br>
 
-**1.1: Expanded hyperparameters.** Increased batch size to 64, block size 256, embed 384, and 6 blocks of 6 heads each. This adds up to around 10.8m parameters. Learning rate is set to a constant `0.001`.
+**1.1: Expanded hyperparameters.** Increased batch size to 64, block size 256, embed 384, and 6 blocks of 6 heads each. This adds up to around 10.8m parameters. Learning rate is set to a constant `0.001`. Each training iteration takes about 0.50 secs.
 
 - TinyShakespeare: 5000 iterations in 47 mins on T4 GPU.
     - Train loss `1.07`, val loss `1.47`.
